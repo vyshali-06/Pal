@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pal</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#ff8fb8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pal">
+<meta name="claude:search" content="A cute daily time tracker with a 10 by 10 grid of 100 blocks, each worth 10 minutes. Paint blocks with colored tasks, see weekly and monthly charts by task and category, and keep a to-do reminder list per date. Similar to a 100 block day planner or habit tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#fff7fb;--card:#ffffff;--ink:#4a3b52;--mute:#9a8aa3;--line:#f0dcea;--empty:#fdf0f7;--acc:#ff8fb8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1e1822;--card:#2a2230;--ink:#f3e9f7;--mute:#a897b3;--line:#40344a;--empty:#352b3d;--acc:#ff8fb8}}
+:root[data-theme="dark"]{--bg:#1e1822;--card:#2a2230;--ink:#f3e9f7;--mute:#a897b3;--line:#40344a;--empty:#352b3d;--acc:#ff8fb8}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Nunito","Trebuchet MS",system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:22px;margin:4px 0 10px;text-align:center}
+.tabs{display:flex;gap:6px;background:var(--card);padding:5px;border-radius:18px;border:2px solid var(--line);margin-bottom:12px}
+.tabs button{flex:1}
+button,input,select{font:inherit;color:var(--ink)}
+button{border:0;background:transparent;padding:8px 10px;border-radius:14px;cursor:pointer;font-weight:700}
+.tabs button.on,.pill.on{background:var(--acc);color:#fff}
+.card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:12px;margin-bottom:12px}
+input,select{background:var(--empty);border:2px solid var(--line);border-radius:12px;padding:7px 10px;min-width:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav{justify-content:space-between;flex-wrap:nowrap}
+.nav button{background:var(--empty);width:38px;height:38px;padding:0;font-size:18px}
+.nav input{flex:1;text-align:center;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border:2px solid var(--line);background:var(--card);padding:5px 10px;border-radius:99px;font-size:13px;display:flex;gap:6px;align-items:center}
+.chip.on{border-color:var(--ink);transform:scale(1.05)}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.grid{display:grid;grid-template-columns:34px repeat(10,1fr);gap:4px;align-items:center;user-select:none}
+.tl{font-size:9px;color:var(--mute);text-align:right;padding-right:2px}
+.b{aspect-ratio:1;border-radius:32%;background:var(--empty);border:2px dashed var(--line);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:9px;color:#5a4260;font-weight:800;transition:transform .12s;touch-action:pan-y}
+.b:hover{transform:scale(1.12)}
+.b.f{border:2px solid rgba(0,0,0,.08);box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+.sum{font-size:13px;color:var(--mute);text-align:center;margin:8px 0 0}
+.mute{color:var(--mute);font-size:13px}
+.sw{width:24px;height:24px;border-radius:50%;border:3px solid transparent;padding:0}
+.sw.on{border-color:var(--ink)}
+.pill{background:var(--empty);border-radius:99px}
+.bar{display:grid;grid-template-columns:96px 1fr 54px;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.bar .t{height:16px;background:var(--empty);border-radius:99px;overflow:hidden}
+.bar .t i{display:block;height:100%;border-radius:99px}
+.bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar span:last-child{text-align:right;color:var(--mute)}
+h3{margin:4px 0 8px;font-size:15px}
+.todo{display:flex;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px dashed var(--line)}
+.todo:last-child{border:0}
+.todo input{width:20px;height:20px;accent-color:var(--acc);padding:0}
+.todo.d span{text-decoration:line-through;color:var(--mute)}
+.todo span{flex:1;word-break:break-word}
+.x{color:var(--mute);padding:2px 8px}
+.add{flex:1;min-width:120px}
+.go{background:var(--acc);color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🌸 Pal 🌸</h1>
+<div class="tabs" id="tabs"></div>
+<div id="app"></div>
+</div>
+<script>
+const COLORS=['#ffb3c7','#ffd3a5','#fff1a8','#b8e8c0','#a8d8f0','#c9c0f5','#f5b8e8','#cfcfd8'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const hm=m=>{const h=Math.floor(m/60);return h+'h'+(m%60?' '+m%60+'m':'')};
+const clock=m=>{m%=1440;return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+let S={tasks:[{id:1,name:'Yoga',cat:'Health',color:COLORS[4]},{id:2,name:'Work',cat:'Work',color:COLORS[5]},{id:3,name:'Reading',cat:'Learning',color:COLORS[2]},{id:4,name:'Chores',cat:'Home',color:COLORS[3]},{id:5,name:'Family time',cat:'Social',color:COLORS[0]}],days:{},rem:{},start:6,nid:10};
+try{const r=localStorage.getItem('blocks100');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem('blocks100',JSON.stringify(S))}catch(e){}};
+if(!S.tasks.some(t=>t.other))S.tasks.push({id:99,name:'Other',cat:'Other',color:COLORS[7],other:true});S.notes=S.notes||{};
+const nt=(d,i)=>(S.notes[d]||{})[i]||'';
+function otherList(){const d=day(date),m={};d.forEach((id,i)=>{const t=T(id);if(t&&t.other){const k=nt(date,i)||'(no details)';m[k]=(m[k]||0)+10}});const e=Object.entries(m);return e.length?`<div class="chips">${e.map(([k,v])=>`<span class="chip">✨ ${esc(k)} · ${hm(v)}</span>`).join('')}</div>`:''}
+function noteModal(idx,edit){const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:20px;z-index:99';
+const cur=edit?nt(date,idx[0]):'';
+ov.innerHTML=`<div class="card" style="width:100%;max-width:360px;margin:0"><h3>✨ Other – what was it?</h3><div class="mute">${idx.length} block${idx.length>1?'s':''} · ${hm(idx.length*10)}</div><input id="nv" class="add" style="width:100%;margin:10px 0" maxlength="60" placeholder="e.g. Doctor visit, called mom…" value="${esc(cur)}"><div class="row"><button class="go" id="ns">Save</button><button class="pill" id="nk">${edit?'Cancel':'Skip'}</button>${edit?'<button class="pill" id="ne">Erase block</button>':''}</div></div>`;
+document.body.appendChild(ov);const inp=ov.querySelector('#nv');inp.focus();
+const close=()=>{ov.remove();viewDay()};
+const sv=()=>{const v=inp.value.trim();const n=S.notes[date]=S.notes[date]||{};idx.forEach(i=>{if(v)n[i]=v;else delete n[i]});save();close()};
+ov.querySelector('#ns').onclick=sv;inp.onkeydown=e=>{if(e.key==='Enter')sv()};
+ov.querySelector('#nk').onclick=close;
+const ne=ov.querySelector('#ne');if(ne)ne.onclick=()=>{const dd=day(date);idx.forEach(i=>{dd[i]=0;if(S.notes[date])delete S.notes[date][i]});save();close()}}
+let mode=null,stroke=[],tab='day',date=iso(new Date()),brush=1,range='week',off=0,newColor=COLORS[0];
+const live=()=>S.tasks.filter(t=>!t.del);
+const T=id=>S.tasks.find(t=>t.id===id);
+const day=d=>S.days[d]||(S.days[d]=Array(100).fill(0));
+
+function tabs(){$('#tabs').innerHTML=[['day','🟦 Blocks'],['stats','📊 Charts'],['rem','📝 Reminders']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-t="${k}">${l}</button>`).join('');
+$('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;off=0;render()})}
+
+function dateNav(){return `<div class="row nav card"><button data-d="-1">‹</button><input type="date" id="dp" value="${date}"><button data-d="1">›</button></div>`}
+function bindNav(){document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{date=addDays(date,+b.dataset.d);off=0;render()});
+const dp=$('#dp');if(dp)dp.onchange=()=>{if(dp.value){date=dp.value;render()}}}
+
+function remBox(){const L=S.rem[date]||[];
+return `<div class="card"><h3>📝 Reminders for ${parse(date).toDateString()}</h3>
+${L.length?L.map(r=>`<div class="todo ${r.done?'d':''}"><input type="checkbox" data-c="${r.id}" ${r.done?'checked':''}><span>${esc(r.t)}</span><button class="x" data-x="${r.id}">✕</button></div>`).join(''):'<div class="mute">Nothing yet – add a little reminder ✨</div>'}
+<div class="row" style="margin-top:8px"><input class="add" id="rt" placeholder="Add a reminder…"><button class="go" id="ra">Add</button></div></div>`}
+function bindRem(){const a=$('#ra');if(!a)return;
+const add=()=>{const v=$('#rt').value.trim();if(!v)return;(S.rem[date]=S.rem[date]||[]).push({id:S.nid++,t:v,done:false});save();render()};
+a.onclick=add;$('#rt').onkeydown=e=>{if(e.key==='Enter')add()};
+document.querySelectorAll('[data-c]').forEach(c=>c.onchange=()=>{const r=S.rem[date].find(x=>x.id==c.dataset.c);r.done=c.checked;save();render()});
+document.querySelectorAll('[data-x]').forEach(c=>c.onclick=()=>{S.rem[date]=S.rem[date].filter(x=>x.id!=c.dataset.x);save();render()})}
+
+function viewDay(){
+const d=day(date),base=S.start*60;
+let g='';for(let r=0;r<10;r++){g+=`<div class="tl">${clock(base+r*100)}</div>`;for(let c=0;c<10;c++){const i=r*10+c,t=T(d[i]);
+g+=`<div class="b ${t?'f':''}" data-i="${i}" title="${clock(base+i*10)}${t?' · '+esc(t.name)+(nt(date,i)?': '+esc(nt(date,i)):''):''}" style="${t?'background:'+t.color:''}">${t?'ᵔᴗᵔ':''}</div>`}}
+$('#app').innerHTML=dateNav()+`<div class="card"><div class="mute">Pick a brush, then tap or drag on the blocks. Each block = 10 min.</div>
+<div class="chips">${live().map(t=>`<button class="chip ${brush===t.id?'on':''}" data-b="${t.id}"><i class="dot" style="background:${t.color}"></i>${esc(t.name)}</button>`).join('')}<button class="chip ${brush===0?'on':''}" data-b="0">🧽 Eraser</button><button class="chip" id="nb">＋ New task</button></div>
+<div class="grid" id="grid">${g}</div><div class="sum" id="sum"></div>${otherList()}</div>`+remBox()+
+`<div class="card"><details id="set"><summary><b>⚙️ My tasks &amp; settings</b></summary>
+<div class="chips">${live().map(t=>`<span class="chip"><i class="dot" style="background:${t.color}"></i>${esc(t.name)} <small class="mute">${esc(t.cat)}</small>${t.other?'':'<button class="x" data-del="'+t.id+'">✕</button>'}</span>`).join('')}</div>
+<div class="row"><input class="add" id="tn" placeholder="Task name"><input class="add" id="tc" list="cats" placeholder="Category"><datalist id="cats">${[...new Set(S.tasks.map(t=>t.cat))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+<div class="row" style="margin:8px 0">${COLORS.map(c=>`<button class="sw ${c===newColor?'on':''}" data-sw="${c}" style="background:${c}"></button>`).join('')}<button class="go" id="ta">Add task</button></div>
+<div class="row"><span class="mute">Day starts at</span><select id="st">${[...Array(13).keys()].map(h=>`<option value="${h}" ${h===S.start?'selected':''}>${h}:00</option>`).join('')}</select><span class="mute">(ends ${clock(base+1000)})</span></div></details></div>`;
+bindNav();bindRem();sum();
+document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{brush=+b.dataset.b;viewDay()});
+const grid=$('#grid');
+const paint=el=>{const i=+el.dataset.i;const want=mode==='erase'?0:brush;if(d[i]===want)return;d[i]=want;const t=T(want);if(!(t&&t.other)&&S.notes[date])delete S.notes[date][i];stroke.push(i);
+el.className='b'+(t?' f':'');el.style.background=t?t.color:'';el.textContent=t?'ᵔᴗᵔ':'';el.title=clock(base+i*10)+(t?' · '+t.name:'');save();sum()};
+grid.addEventListener('pointerdown',e=>{const el=e.target.closest('.b');if(!el)return;stroke=[];const bt=T(brush);
+if(bt&&bt.other&&d[+el.dataset.i]===brush){mode='edit';stroke=[+el.dataset.i];return}
+mode=(d[+el.dataset.i]===brush)?'erase':'paint';paint(el)});
+grid.addEventListener('pointerover',e=>{if(!mode||e.pointerType!=='mouse')return;const el=e.target.closest('.b');if(el)paint(el)});
+if(window.__pu)removeEventListener('pointerup',window.__pu);
+window.__pu=()=>{const m=mode;mode=null;const bt=T(brush);const s=stroke;stroke=[];if(bt&&bt.other&&s.length&&(m==='paint'||m==='edit'))noteModal(s,m==='edit')};addEventListener('pointerup',window.__pu);
+document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{newColor=b.dataset.sw;document.querySelectorAll('[data-sw]').forEach(x=>x.classList.toggle('on',x===b))});
+$('#ta').onclick=()=>{const n=$('#tn').value.trim();if(!n)return;const id=S.nid++;S.tasks.push({id,name:n,cat:$('#tc').value.trim()||'General',color:newColor});brush=id;save();viewDay()};
+document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{T(+b.dataset.del).del=true;if(brush==b.dataset.del)brush=live()[0]?live()[0].id:0;save();viewDay()});
+$('#st').onchange=e=>{S.start=+e.target.value;save();viewDay()};
+$('#nb').onclick=()=>{const s=$('#set');s.open=true;s.scrollIntoView({behavior:'smooth'});$('#tn').focus()}}
+function sum(){const d=day(date),n=d.filter(Boolean).length;$('#sum').textContent=`${n} blocks · ${hm(n*10)} tracked · ${100-n} left 🌷`}
+
+function bars(m,label){const e=Object.entries(m).sort((a,b)=>b[1].v-a[1].v);const mx=e[0]?e[0][1].v:1;
+return e.map(([k,o])=>`<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${o.v/mx*100}%;background:${o.c}"></i></div><span>${hm(o.v)}</span></div>`).join('')||'<div class="mute">No blocks painted in this period yet.</div>'}
+function viewStats(){
+const a=parse(date);let from,to,title;
+if(range==='week'){const s=addDays(date,-((a.getDay()+6)%7)+off*7);from=s;to=addDays(s,6);title=parse(from).toLocaleDateString(undefined,{month:'short',day:'numeric'})+' – '+parse(to).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
+else{const f=new Date(a.getFullYear(),a.getMonth()+off,1),l=new Date(f.getFullYear(),f.getMonth()+1,0);from=iso(f);to=iso(l);title=f.toLocaleDateString(undefined,{month:'long',year:'numeric'})}
+const tk={},ct={};let tot=0;
+for(const [k,arr] of Object.entries(S.days)){if(k<from||k>to)continue;for(const [idx,id] of arr.entries()){if(!id)continue;const t=T(id);if(!t)continue;tot+=10;
+const key=t.other?'Other'+((S.notes[k]||{})[idx]?' · '+S.notes[k][idx]:''):t.name;(tk[key]=tk[key]||{v:0,c:t.color}).v+=10;(ct[t.cat]=ct[t.cat]||{v:0,c:t.color}).v+=10}}
+$('#app').innerHTML=`<div class="card"><div class="row"><button class="pill ${range==='week'?'on':''}" data-r="week">Weekly</button><button class="pill ${range==='month'?'on':''}" data-r="month">Monthly</button></div></div>
+<div class="row nav card"><button id="pv">‹</button><b>${title}</b><button id="nx">›</button></div>
+<div class="card"><h3>⏰ Total tracked: ${hm(tot)}</h3><div class="mute">By category</div>${bars(ct)}</div>
+<div class="card"><h3>🎀 Time per task</h3>${bars(tk)}</div>`;
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{range=b.dataset.r;off=0;viewStats()});
+$('#pv').onclick=()=>{off--;viewStats()};$('#nx').onclick=()=>{off++;viewStats()}}
+
+function viewRem(){
+const up=Object.keys(S.rem).filter(k=>k!==date&&S.rem[k].length).sort();
+$('#app').innerHTML=dateNav()+remBox()+`<div class="card"><h3>🗓️ Other dates</h3>${up.length?up.map(k=>`<div class="todo"><span><b>${parse(k).toDateString()}</b><br><small class="mute">${S.rem[k].filter(r=>!r.done).length} open · ${S.rem[k].filter(r=>r.done).length} done</small></span><button class="pill" data-go="${k}">Open</button></div>`).join(''):'<div class="mute">No reminders on other dates.</div>'}</div>`;
+bindNav();bindRem();document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{date=b.dataset.go;render()})}
+
+function render(){tabs();({day:viewDay,stats:viewStats,rem:viewRem})[tab]()}
+render();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
