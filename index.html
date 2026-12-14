@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <title>Pal</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="shortcut icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#ff8fb8">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,10 +39,12 @@ input,select{background:var(--empty);border:2px solid var(--line);border-radius:
 .chip.on{border-color:var(--ink);transform:scale(1.05)}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
 .grid{display:grid;grid-template-columns:34px repeat(10,1fr);gap:4px;align-items:center;user-select:none}
+.grid.nt{grid-template-columns:repeat(10,1fr)}
 .tl{font-size:9px;color:var(--mute);text-align:right;padding-right:2px}
 .b{aspect-ratio:1;border-radius:32%;background:var(--empty);border:2px dashed var(--line);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:9px;color:#5a4260;font-weight:800;transition:transform .12s;touch-action:pan-y}
 .b:hover{transform:scale(1.12)}
 .b.f{border:2px solid rgba(0,0,0,.08);box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+.b{color:var(--mute);flex-direction:column;line-height:1.1}.b.f{color:#5a4260}.bt{font-size:7px;font-weight:700;opacity:.75}.b span{font-size:9px}.bi{font-size:6px;font-style:normal;line-height:1}
 .sum{font-size:13px;color:var(--mute);text-align:center;margin:8px 0 0}
 .mute{color:var(--mute);font-size:13px}
 .sw{width:24px;height:24px;border-radius:50%;border:3px solid transparent;padding:0}
@@ -76,7 +80,9 @@ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const parse=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
 const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
 const hm=m=>{const h=Math.floor(m/60);return h+'h'+(m%60?' '+m%60+'m':'')};
-const clock=m=>{m%=1440;return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+const clock=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60);return (h%12||12)+':'+String(m%60).padStart(2,'0')+(h<12?' AM':' PM')};
+const clk=m=>clock(m).replace(/ [AP]M/,'');
+const sm=m=>{const h=Math.floor((((m%1440)+1440)%1440)/60);return h>=6&&h<18?'☀️':'🌙'};
 let S={tasks:[{id:1,name:'Yoga',cat:'Health',color:COLORS[4]},{id:2,name:'Work',cat:'Work',color:COLORS[5]},{id:3,name:'Reading',cat:'Learning',color:COLORS[2]},{id:4,name:'Chores',cat:'Home',color:COLORS[3]},{id:5,name:'Family time',cat:'Social',color:COLORS[0]}],days:{},rem:{},start:6,nid:10};
 try{const r=localStorage.getItem('blocks100');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem('blocks100',JSON.stringify(S))}catch(e){}};
@@ -115,22 +121,23 @@ document.querySelectorAll('[data-c]').forEach(c=>c.onchange=()=>{const r=S.rem[d
 document.querySelectorAll('[data-x]').forEach(c=>c.onclick=()=>{S.rem[date]=S.rem[date].filter(x=>x.id!=c.dataset.x);save();render()})}
 
 function viewDay(){
-const d=day(date),base=S.start*60;
-let g='';for(let r=0;r<10;r++){g+=`<div class="tl">${clock(base+r*100)}</div>`;for(let c=0;c<10;c++){const i=r*10+c,t=T(d[i]);
-g+=`<div class="b ${t?'f':''}" data-i="${i}" title="${clock(base+i*10)}${t?' · '+esc(t.name)+(nt(date,i)?': '+esc(nt(date,i)):''):''}" style="${t?'background:'+t.color:''}">${t?'ᵔᴗᵔ':''}</div>`}}
+const d=day(date),base=S.sm!=null?S.sm:S.start*60;
+const sT=!S.hide&&S.bt!==false,bh=(i,t)=>(sT?`<i class="bi">${sm(base+i*10)}</i><small class="bt">${clk(base+i*10)}</small>`:'')+(t?'<span>ᵔᴗᵔ</span>':'');
+let g='';for(let r=0;r<10;r++){for(let c=0;c<10;c++){const i=r*10+c,t=T(d[i]);
+g+=`<div class="b ${t?'f':''}" data-i="${i}" title="${clock(base+i*10)}${t?' · '+esc(t.name)+(nt(date,i)?': '+esc(nt(date,i)):''):''}" style="${t?'background:'+t.color:''}">${bh(i,t)}</div>`}}
 $('#app').innerHTML=dateNav()+`<div class="card"><div class="mute">Pick a brush, then tap or drag on the blocks. Each block = 10 min.</div>
 <div class="chips">${live().map(t=>`<button class="chip ${brush===t.id?'on':''}" data-b="${t.id}"><i class="dot" style="background:${t.color}"></i>${esc(t.name)}</button>`).join('')}<button class="chip ${brush===0?'on':''}" data-b="0">🧽 Eraser</button><button class="chip" id="nb">＋ New task</button></div>
-<div class="grid" id="grid">${g}</div><div class="sum" id="sum"></div>${otherList()}</div>`+remBox()+
+<div class="grid nt" id="grid">${g}</div><div class="sum" id="sum"></div>${otherList()}</div>`+remBox()+
 `<div class="card"><details id="set"><summary><b>⚙️ My tasks &amp; settings</b></summary>
 <div class="chips">${live().map(t=>`<span class="chip"><i class="dot" style="background:${t.color}"></i>${esc(t.name)} <small class="mute">${esc(t.cat)}</small>${t.other?'':'<button class="x" data-del="'+t.id+'">✕</button>'}</span>`).join('')}</div>
 <div class="row"><input class="add" id="tn" placeholder="Task name"><input class="add" id="tc" list="cats" placeholder="Category"><datalist id="cats">${[...new Set(S.tasks.map(t=>t.cat))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
 <div class="row" style="margin:8px 0">${COLORS.map(c=>`<button class="sw ${c===newColor?'on':''}" data-sw="${c}" style="background:${c}"></button>`).join('')}<button class="go" id="ta">Add task</button></div>
-<div class="row"><span class="mute">Day starts at</span><select id="st">${[...Array(13).keys()].map(h=>`<option value="${h}" ${h===S.start?'selected':''}>${h}:00</option>`).join('')}</select><span class="mute">(ends ${clock(base+1000)})</span></div></details></div>`;
+<div class="row"><span class="mute">Day starts at</span><select id="st">${[...Array(73).keys()].map(k=>k*10).map(m=>`<option value="${m}" ${m===(S.sm!=null?S.sm:S.start*60)?'selected':''}>${clock(m)}</option>`).join('')}</select><span class="mute">(ends ${clock(base+1000)})</span></div><label class="row" style="margin-top:8px"><input type="checkbox" id="ht" ${S.hide?'checked':''} style="width:18px;height:18px;padding:0"><span>Hide time labels</span></label><label class="row" style="margin-top:8px"><input type="checkbox" id="bt" ${S.bt!==false?'checked':''} style="width:18px;height:18px;padding:0"><span>Show time inside each block (6:10, 6:20…)</span></label></details></div>`;
 bindNav();bindRem();sum();
 document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{brush=+b.dataset.b;viewDay()});
 const grid=$('#grid');
 const paint=el=>{const i=+el.dataset.i;const want=mode==='erase'?0:brush;if(d[i]===want)return;d[i]=want;const t=T(want);if(!(t&&t.other)&&S.notes[date])delete S.notes[date][i];stroke.push(i);
-el.className='b'+(t?' f':'');el.style.background=t?t.color:'';el.textContent=t?'ᵔᴗᵔ':'';el.title=clock(base+i*10)+(t?' · '+t.name:'');save();sum()};
+el.className='b'+(t?' f':'');el.style.background=t?t.color:'';el.innerHTML=bh(i,t);el.title=clock(base+i*10)+(t?' · '+t.name:'');save();sum()};
 grid.addEventListener('pointerdown',e=>{const el=e.target.closest('.b');if(!el)return;stroke=[];const bt=T(brush);
 if(bt&&bt.other&&d[+el.dataset.i]===brush){mode='edit';stroke=[+el.dataset.i];return}
 mode=(d[+el.dataset.i]===brush)?'erase':'paint';paint(el)});
@@ -140,7 +147,9 @@ window.__pu=()=>{const m=mode;mode=null;const bt=T(brush);const s=stroke;stroke=
 document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{newColor=b.dataset.sw;document.querySelectorAll('[data-sw]').forEach(x=>x.classList.toggle('on',x===b))});
 $('#ta').onclick=()=>{const n=$('#tn').value.trim();if(!n)return;const id=S.nid++;S.tasks.push({id,name:n,cat:$('#tc').value.trim()||'General',color:newColor});brush=id;save();viewDay()};
 document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{T(+b.dataset.del).del=true;if(brush==b.dataset.del)brush=live()[0]?live()[0].id:0;save();viewDay()});
-$('#st').onchange=e=>{S.start=+e.target.value;save();viewDay()};
+$('#st').onchange=e=>{S.sm=+e.target.value;save();viewDay();$('#set').open=true};
+$('#bt').onchange=e=>{S.bt=e.target.checked;save();viewDay();$('#set').open=true};
+$('#ht').onchange=e=>{S.hide=e.target.checked;save();viewDay();$('#set').open=true};
 $('#nb').onclick=()=>{const s=$('#set');s.open=true;s.scrollIntoView({behavior:'smooth'});$('#tn').focus()}}
 function sum(){const d=day(date),n=d.filter(Boolean).length;$('#sum').textContent=`${n} blocks · ${hm(n*10)} tracked · ${100-n} left 🌷`}
 
